@@ -1,0 +1,171 @@
+# Import libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load dataset
+df = pd.read_csv('iris.csv')
+
+# Clean column names
+df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_")
+
+# Display basic info
+print("First 5 Rows:")
+display(df.head())
+
+print("\nDataset Info:")
+df.info()
+
+print("\nStatistical Summary:")
+display(df.describe())
+
+print("\nMissing Values:")
+print(df.isnull().sum())
+
+print("\nDuplicate Rows:", df.duplicated().sum())
+
+# Histograms
+df.hist(figsize=(10, 8))
+plt.tight_layout()
+plt.show()
+
+# Correlation matrix
+correlation = df.corr(numeric_only=True)
+
+print("\nCorrelation Matrix:")
+display(correlation)
+
+plt.figure(figsize=(6, 5))
+sns.heatmap(correlation, annot=True)
+plt.title("Correlation Heatmap")
+plt.show()
+
+# Boxplots
+num_cols = df.select_dtypes(include=np.number).columns
+
+for col in num_cols:
+    plt.figure()
+    plt.boxplot(df[col].dropna())
+    plt.title(f"Boxplot of {col}")
+    plt.ylabel(col)
+    plt.show()
+
+# Detect target column
+target_col = None
+for col in df.columns:
+    if df[col].dtype == 'object':
+        target_col = col
+        break
+
+if target_col is None:
+    target_col = df.columns[-1]
+
+print("Target column:", target_col)
+
+# Pairplot
+sns.pairplot(df, hue=target_col)
+plt.show()
+
+# Class distribution
+df[target_col].value_counts().plot(kind='bar')
+plt.title("Class Distribution")
+plt.xlabel(target_col)
+plt.ylabel("Count")
+plt.show()
+# Import ML libraries
+from sklearn.model_selection import train_test_split, KFold, StratifiedKFold, cross_val_score
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# -----------------------------
+# Feature / Target Split
+# -----------------------------
+X = df.drop(columns=[target_col])
+y = df[target_col]
+
+# Encode target (species → numbers)
+le = LabelEncoder()
+y = le.fit_transform(y)
+
+# -----------------------------
+# Train-Test Split
+# -----------------------------
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+# -----------------------------
+# Feature Scaling
+# -----------------------------
+scaler = StandardScaler()
+
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# -----------------------------
+# KNN Model
+# -----------------------------
+knn = KNeighborsClassifier(n_neighbors=5)
+knn.fit(X_train, y_train)
+
+# -----------------------------
+# Predictions
+# -----------------------------
+y_pred = knn.predict(X_test)
+
+# Compare results
+comparison = pd.DataFrame({
+    "Actual": y_test,
+    "Predicted": y_pred
+})
+
+print(comparison.head(10))
+
+# -----------------------------
+# Accuracy
+# -----------------------------
+accuracy = accuracy_score(y_test, y_pred)
+print("Accuracy: {:.2f}%".format(accuracy * 100))
+
+# -----------------------------
+# Confusion Matrix
+# -----------------------------
+cm = confusion_matrix(y_test, y_pred)
+print("Confusion Matrix:\n", cm)
+# K-Fold
+kfold = KFold(n_splits=5, shuffle=True, random_state=42)
+
+scores = cross_val_score(knn, X, y, cv=kfold, scoring='accuracy')
+
+print("K-Fold Accuracy:", scores)
+print("Average Accuracy: {:.2f}%".format(scores.mean() * 100))
+
+# Stratified K-Fold
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+scores = cross_val_score(knn, X, y, cv=skf, scoring='accuracy')
+
+print("\nStratified K-Fold Accuracy:", scores)
+print("Average Accuracy: {:.2f}%".format(scores.mean() * 100))
+import matplotlib.pyplot as plt
+
+fold_numbers = range(1, 6)
+
+plt.plot(fold_numbers, scores, marker='o')
+plt.xlabel("Fold Number")
+plt.ylabel("Accuracy")
+plt.title("Stratified K-Fold Accuracy")
+plt.ylim(0, 1)
+plt.show()
+
+plt.bar(fold_numbers, scores)
+plt.xlabel("Fold Number")
+plt.ylabel("Accuracy")
+plt.title("Accuracy per Fold")
+plt.ylim(0, 1)
+plt.show()

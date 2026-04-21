@@ -1,0 +1,113 @@
+# ================================
+# IMPORT LIBRARIES
+# ================================
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.tree import plot_tree
+
+# ================================
+# LOAD DATASET
+# ================================
+df = pd.read_csv('iris.csv')
+
+# Clean column names
+df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_")
+
+print("First 5 Rows:")
+display(df.head())
+
+# ================================
+# BASIC PREPROCESSING
+# ================================
+
+# (a) Handle Missing Values
+df = df.dropna()
+
+# (b) Identify target column (species)
+target_col = None
+for col in df.columns:
+    if df[col].dtype == 'object':
+        target_col = col
+        break
+
+if target_col is None:
+    target_col = df.columns[-1]
+
+print("\nTarget Column:", target_col)
+
+# (c) Encode Target (classification)
+le = LabelEncoder()
+df[target_col] = le.fit_transform(df[target_col])
+
+# (d) Feature selection (all numeric features)
+X = df.drop(columns=[target_col])
+y = df[target_col]
+
+# ================================
+# TRAIN-TEST SPLIT
+# ================================
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+# ================================
+# RANDOM FOREST MODEL
+# ================================
+rf = RandomForestClassifier(n_estimators=100, random_state=42)
+rf.fit(X_train, y_train)
+
+# ================================
+# PREDICTIONS
+# ================================
+y_pred = rf.predict(X_test)
+
+print("\nAccuracy:", accuracy_score(y_test, y_pred))
+
+# ================================
+# CONFUSION MATRIX
+# ================================
+cm = confusion_matrix(y_test, y_pred)
+print("\nConfusion Matrix:\n", cm)
+
+# ================================
+# TRAIN vs TEST ACCURACY
+# ================================
+train_acc = rf.score(X_train, y_train)
+test_acc = rf.score(X_test, y_test)
+
+plt.figure()
+plt.bar(['Train', 'Test'], [train_acc, test_acc])
+plt.title("Train vs Test Accuracy")
+plt.show()
+
+# ================================
+# PREDICTED CLASS DISTRIBUTION
+# ================================
+plt.figure()
+plt.hist(y_pred)
+plt.title("Predicted Class Distribution")
+plt.show()
+
+# ================================
+# VISUALIZE ONE TREE
+# ================================
+plt.figure(figsize=(12,6))
+
+plot_tree(
+    rf.estimators_[0],
+    feature_names=X.columns,
+    class_names=le.classes_,
+    filled=True
+)
+
+plt.title("One Tree from Random Forest")
+plt.show()

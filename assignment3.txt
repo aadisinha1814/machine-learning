@@ -1,0 +1,161 @@
+# ================================
+# IMPORT LIBRARIES
+# ================================
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score, cross_val_predict
+from sklearn.preprocessing import LabelEncoder
+from sklearn.tree import DecisionTreeClassifier, plot_tree
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
+
+# ================================
+# LOAD DATASET
+# ================================
+df = pd.read_csv('iris.csv')
+
+# Clean column names
+df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_")
+
+print("First 5 Rows:")
+display(df.head())
+
+print("\nDataset Info:")
+df.info()
+
+# ================================
+# HANDLE MISSING VALUES
+# ================================
+df = df.fillna("Unknown")
+
+# ================================
+# IDENTIFY TARGET COLUMN
+# ================================
+target_col = None
+for col in df.columns:
+    if df[col].dtype == 'object':
+        target_col = col
+        break
+
+if target_col is None:
+    target_col = df.columns[-1]
+
+print("\nTarget Column:", target_col)
+
+# ================================
+# FEATURE / TARGET SPLIT
+# ================================
+X = df.drop(columns=[target_col])
+y = df[target_col]
+
+# Encode target
+le = LabelEncoder()
+y = le.fit_transform(y)
+
+# ================================
+# TRAIN-TEST SPLIT
+# ================================
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+# ================================
+# MODEL TRAINING
+# ================================
+model = DecisionTreeClassifier(
+    max_depth=4,
+    criterion='gini',
+    random_state=42
+)
+
+model.fit(X_train, y_train)
+
+# ================================
+# PREDICTIONS
+# ================================
+y_pred = model.predict(X_test)
+
+# ================================
+# EVALUATION METRICS
+# ================================
+accuracy = accuracy_score(y_test, y_pred)
+precision = precision_score(y_test, y_pred, average='weighted')
+recall = recall_score(y_test, y_pred, average='weighted')
+f1 = f1_score(y_test, y_pred, average='weighted')
+cm = confusion_matrix(y_test, y_pred)
+
+print("\n--- Test Set Evaluation ---")
+print("Accuracy:", accuracy)
+print("Precision:", precision)
+print("Recall:", recall)
+print("F1 Score:", f1)
+print("Confusion Matrix:\n", cm)
+
+# ================================
+# DECISION TREE VISUALIZATION
+# ================================
+plt.figure(figsize=(20,10))
+
+plot_tree(
+    model,
+    feature_names=X.columns,
+    class_names=le.classes_,
+    filled=True
+)
+
+plt.title("Decision Tree (Max Depth = 4)")
+plt.show()
+
+# ================================
+# STRATIFIED K-FOLD CROSS VALIDATION
+# ================================
+skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+cv_accuracy = cross_val_score(model, X, y, cv=skf, scoring='accuracy')
+
+print("\n--- Cross Validation ---")
+print("Accuracy for each fold:", cv_accuracy)
+print("Mean Accuracy:", cv_accuracy.mean())
+
+# Cross-validated predictions
+y_pred_cv = cross_val_predict(model, X, y, cv=skf)
+
+# Metrics
+accuracy_cv = accuracy_score(y, y_pred_cv)
+precision_cv = precision_score(y, y_pred_cv, average='weighted')
+recall_cv = recall_score(y, y_pred_cv, average='weighted')
+f1_cv = f1_score(y, y_pred_cv, average='weighted')
+
+print("\n--- Overall CV Metrics ---")
+print("Accuracy:", accuracy_cv)
+print("Precision:", precision_cv)
+print("Recall:", recall_cv)
+print("F1 Score:", f1_cv)
+
+# Confusion matrix
+cm_cv = confusion_matrix(y, y_pred_cv)
+print("Confusion Matrix:\n", cm_cv)
+
+# Validation check
+print("\nTotal elements in Confusion Matrix:", np.sum(cm_cv))
+print("Total samples:", len(y))
+
+# ================================
+# PLOT CV ACCURACY
+# ================================
+plt.figure()
+
+fold_numbers = np.arange(1, len(cv_accuracy) + 1)
+
+plt.plot(fold_numbers, cv_accuracy, marker='o')
+plt.axhline(y=cv_accuracy.mean())
+
+plt.xlabel("Fold Number")
+plt.ylabel("Accuracy")
+plt.title("Stratified K-Fold Accuracy")
+
+plt.show()

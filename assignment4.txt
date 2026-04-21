@@ -1,0 +1,155 @@
+# ================================
+# IMPORT LIBRARIES
+# ================================
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# ================================
+# LOAD DATASET
+# ================================
+df = pd.read_csv('iris.csv')
+
+# Clean column names
+df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_")
+
+print("First 5 Rows:")
+display(df.head())
+
+print("\nDataset Info:")
+df.info()
+
+print("\nMissing Values:")
+print(df.isnull().sum())
+
+# Fill missing values safely
+df = df.fillna(df.mean(numeric_only=True))
+
+# ================================
+# IDENTIFY TARGET COLUMN
+# ================================
+target_col = None
+for col in df.columns:
+    if df[col].dtype == 'object':
+        target_col = col
+        break
+
+if target_col is None:
+    target_col = df.columns[-1]
+
+print("\nTarget Column:", target_col)
+
+# ================================
+# FEATURE / TARGET SPLIT
+# ================================
+X = df.drop(columns=[target_col])
+y = df[target_col]
+
+# Encode target (setosa, versicolor, virginica → 0,1,2)
+le = LabelEncoder()
+y = le.fit_transform(y)
+
+# ================================
+# TRAIN-TEST SPLIT
+# ================================
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+# ================================
+# FEATURE SCALING (IMPORTANT FOR SVM)
+# ================================
+scaler = StandardScaler()
+
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# ================================
+# SVM MODEL TRAINING
+# ================================
+svm = SVC(kernel='rbf')
+svm.fit(X_train, y_train)
+
+y_pred = svm.predict(X_test)
+
+# ================================
+# TRY DIFFERENT KERNELS
+# ================================
+print("\nKernel Comparison:")
+kernels = ['linear', 'poly', 'rbf', 'sigmoid']
+
+for k in kernels:
+    svc = SVC(kernel=k)
+    svc.fit(X_train, y_train)
+    y_pred_k = svc.predict(X_test)
+    acc = accuracy_score(y_test, y_pred_k)
+    print(f"Kernel: {k}, Accuracy: {acc}")
+
+# ================================
+# FINAL EVALUATION
+# ================================
+accuracy = accuracy_score(y_test, y_pred)
+print("\nFinal Accuracy (RBF):", accuracy)
+
+cm = confusion_matrix(y_test, y_pred)
+print("\nConfusion Matrix:\n", cm)
+
+# ================================
+# CONFUSION MATRIX HEATMAP
+# ================================
+plt.figure()
+sns.heatmap(cm, annot=True, fmt='d')
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.title("Confusion Matrix")
+plt.show()
+
+# ================================
+# OPTIONAL: 2D DECISION BOUNDARY (VISUALIZATION)
+# ================================
+# Use only first 2 features for visualization
+X_vis = X.iloc[:, :2]
+
+X_train_vis, X_test_vis, y_train_vis, y_test_vis = train_test_split(
+    X_vis, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+scaler_vis = StandardScaler()
+X_train_vis = scaler_vis.fit_transform(X_train_vis)
+X_test_vis = scaler_vis.transform(X_test_vis)
+
+svm_vis = SVC(kernel='rbf')
+svm_vis.fit(X_train_vis, y_train_vis)
+
+# Create mesh grid
+x_min, x_max = X_train_vis[:, 0].min() - 1, X_train_vis[:, 0].max() + 1
+y_min, y_max = X_train_vis[:, 1].min() - 1, X_train_vis[:, 1].max() + 1
+
+xx, yy = np.meshgrid(
+    np.linspace(x_min, x_max, 200),
+    np.linspace(y_min, y_max, 200)
+)
+
+Z = svm_vis.predict(np.c_[xx.ravel(), yy.ravel()])
+Z = Z.reshape(xx.shape)
+
+plt.figure()
+plt.contourf(xx, yy, Z, alpha=0.3)
+
+plt.scatter(X_test_vis[:, 0], X_test_vis[:, 1], c=y_test_vis)
+plt.xlabel("Feature 1")
+plt.ylabel("Feature 2")
+plt.title("SVM Decision Boundary (2D)")
+plt.show()

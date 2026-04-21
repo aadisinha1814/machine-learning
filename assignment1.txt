@@ -1,0 +1,125 @@
+# Import libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# -------------------------------
+# STEP 1: Load dataset safely
+# -------------------------------
+file_path = 'iris.csv'
+
+try:
+    df = pd.read_csv(file_path)
+except:
+    df = pd.read_csv(file_path, header=None)
+
+print("Dataset loaded successfully.")
+
+# -------------------------------
+# STEP 2: Clean column names
+# -------------------------------
+df.columns = [str(col).strip().lower().replace(" ", "_") for col in df.columns]
+
+# If columns are unnamed (0,1,2...), assign standard Iris names
+if all(str(col).isdigit() for col in df.columns):
+    df.columns = ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'species']
+
+# -------------------------------
+# STEP 3: Identify target column
+# -------------------------------
+possible_targets = ['species', 'class', 'variety', 'target']
+
+target_col = None
+for col in df.columns:
+    if col in possible_targets or df[col].dtype == 'object':
+        target_col = col
+        break
+
+# If still not found, assume last column is target
+if target_col is None:
+    target_col = df.columns[-1]
+
+print(f"Detected target column: {target_col}")
+
+# -------------------------------
+# STEP 4: Basic info
+# -------------------------------
+print("\nFirst 5 Rows:")
+display(df.head())
+
+print("\nShape:", df.shape)
+
+print("\nColumns:")
+print(df.columns.tolist())
+
+print("\nData Types:")
+print(df.dtypes)
+
+print("\nStatistical Summary:")
+display(df.describe())
+
+print("\nMissing Values:")
+print(df.isnull().sum())
+
+print("\nDuplicate Rows:", df.duplicated().sum())
+
+# -------------------------------
+# STEP 5: Convert target if numeric
+# -------------------------------
+if df[target_col].dtype != 'object':
+    unique_vals = df[target_col].unique()
+    if len(unique_vals) <= 3:
+        mapping = {val: f"class_{i}" for i, val in enumerate(sorted(unique_vals))}
+        df[target_col] = df[target_col].map(mapping)
+
+# -------------------------------
+# STEP 6: Histograms
+# -------------------------------
+df.hist(figsize=(10, 8))
+plt.tight_layout()
+plt.show()
+
+# -------------------------------
+# STEP 7: Correlation
+# -------------------------------
+correlation = df.corr(numeric_only=True)
+
+print("\nCorrelation Matrix:")
+display(correlation)
+
+plt.figure(figsize=(6, 5))
+sns.heatmap(correlation, annot=True)
+plt.title("Correlation Heatmap")
+plt.show()
+
+# -------------------------------
+# STEP 8: Boxplots
+# -------------------------------
+num_cols = df.select_dtypes(include=np.number).columns
+
+for col in num_cols:
+    plt.figure()
+    plt.boxplot(df[col].dropna())
+    plt.title(f"Boxplot of {col}")
+    plt.ylabel(col)
+    plt.show()
+
+# -------------------------------
+# STEP 9: Pairplot
+# -------------------------------
+try:
+    sns.pairplot(df, hue=target_col)
+except:
+    sns.pairplot(df)
+
+plt.show()
+
+# -------------------------------
+# STEP 10: Target distribution
+# -------------------------------
+df[target_col].value_counts().plot(kind='bar')
+plt.title("Class Distribution")
+plt.xlabel(target_col)
+plt.ylabel("Count")
+plt.show()
